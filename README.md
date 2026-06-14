@@ -18,7 +18,6 @@ Upload a photo or describe yourself and get a playful First Impression report po
    - Create a project in [Firebase Console](https://console.firebase.google.com/)
    - Enable **Google** and **Email/Password** sign-in methods
    - Register a web app and copy the config values
-   - Generate a service account private key (Project settings → Service accounts)
 
 4. Copy the environment file and add your keys:
 
@@ -26,7 +25,7 @@ Upload a photo or describe yourself and get a playful First Impression report po
    cp .env.example .env.local
    ```
 
-   Fill in `OPENAI_API_KEY`, the `NEXT_PUBLIC_FIREBASE_*` client vars, and the `FIREBASE_*` admin vars.
+   Fill in `OPENAI_API_KEY`, the `NEXT_PUBLIC_FIREBASE_*` client vars, and `FIREBASE_PROJECT_ID` (same project ID as above).
 
 5. Start the dev server:
 

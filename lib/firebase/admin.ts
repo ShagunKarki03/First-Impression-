@@ -1,28 +1,28 @@
-import { cert, getApps, initializeApp, type App } from "firebase-admin/app";
-import { getAuth, type Auth } from "firebase-admin/auth";
+import { createRemoteJWKSet, jwtVerify } from "jose";
 
-function getAdminApp(): App {
-  if (getApps().length > 0) {
-    return getApps()[0]!;
-  }
+const FIREBASE_JWKS = createRemoteJWKSet(
+  new URL(
+    "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com",
+  ),
+);
 
-  const projectId = process.env.FIREBASE_PROJECT_ID;
-  const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
-  const privateKey = process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, "\n");
-
-  if (!projectId || !clientEmail || !privateKey) {
-    throw new Error("Firebase Admin credentials are not configured");
-  }
-
-  return initializeApp({
-    credential: cert({ projectId, clientEmail, privateKey }),
-  });
-}
-
-export function getAdminAuth(): Auth {
-  return getAuth(getAdminApp());
+function getProjectId() {
+  return (
+    process.env.FIREBASE_PROJECT_ID ?? process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID
+  );
 }
 
 export async function verifyIdToken(token: string) {
-  return getAdminAuth().verifyIdToken(token);
+  const projectId = getProjectId();
+
+  if (!projectId) {
+    throw new Error("Firebase project ID is not configured");
+  }
+
+  const { payload } = await jwtVerify(token, FIREBASE_JWKS, {
+    issuer: `https://securetoken.google.com/${projectId}`,
+    audience: projectId,
+  });
+
+  return payload;
 }
