@@ -1,10 +1,5 @@
 export function prefersGoogleRedirect(): boolean {
-  if (typeof window === "undefined") {
-    return false;
-  }
-
-  const ua = window.navigator.userAgent;
-  return /iPhone|iPad|iPod|Android|Mobile/i.test(ua);
+  return false;
 }
 
 function getAuthDomain(): string {
