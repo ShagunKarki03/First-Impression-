@@ -8,6 +8,7 @@ const AUTH_ERROR_MESSAGES: Record<string, string> = {
   "auth/too-many-requests": "Too many attempts. Try again later.",
   "auth/popup-closed-by-user": "Sign-in cancelled.",
   "auth/operation-not-allowed": "This sign-in method is not enabled.",
+  "auth/unauthorized-domain": "This domain is not authorized for sign-in.",
 };
 
 export function getAuthErrorMessage(error: unknown): string {

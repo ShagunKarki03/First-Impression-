@@ -1,17 +1,30 @@
 import {
   createUserWithEmailAndPassword,
+  getRedirectResult,
   GoogleAuthProvider,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
+  signInWithRedirect,
   signOut,
 } from "firebase/auth";
 import { getClientAuth } from "@/lib/firebase/client";
+import { prefersGoogleRedirect } from "@/lib/firebase/config";
 
 const googleProvider = new GoogleAuthProvider();
 
 export async function signInWithGoogle() {
-  return signInWithPopup(getClientAuth(), googleProvider);
+  const auth = getClientAuth();
+
+  if (prefersGoogleRedirect()) {
+    return signInWithRedirect(auth, googleProvider);
+  }
+
+  return signInWithPopup(auth, googleProvider);
+}
+
+export async function completeGoogleRedirectSignIn() {
+  return getRedirectResult(getClientAuth());
 }
 
 export async function signInWithEmail(email: string, password: string) {

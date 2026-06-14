@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { signInWithGoogle } from "@/lib/firebase/auth-actions";
 import { getAuthErrorMessage } from "@/lib/firebase/auth-errors";
+import { prefersGoogleRedirect } from "@/lib/firebase/config";
 
 interface GoogleSignInButtonProps {
   label?: string;
@@ -21,12 +22,17 @@ export function GoogleSignInButton({
 
   async function handleGoogleSignIn() {
     setLoading(true);
+    onError("");
+
     try {
       await signInWithGoogle();
-      router.replace("/");
+
+      if (!prefersGoogleRedirect()) {
+        router.replace("/");
+        setLoading(false);
+      }
     } catch (error) {
       onError(getAuthErrorMessage(error));
-    } finally {
       setLoading(false);
     }
   }

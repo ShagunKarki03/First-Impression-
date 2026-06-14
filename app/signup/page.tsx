@@ -6,9 +6,12 @@ import { AuthLayout } from "@/components/AuthLayout";
 import { GoogleSignInButton } from "@/components/GoogleSignInButton";
 import { GuestOnly } from "@/components/GuestOnly";
 import { SignUpForm } from "@/components/SignUpForm";
+import { useAuth } from "@/context/AuthProvider";
 
 export default function SignUpPage() {
+  const { authError } = useAuth();
   const [error, setError] = useState<string | null>(null);
+  const displayError = error ?? authError;
 
   return (
     <GuestOnly>
@@ -27,9 +30,9 @@ export default function SignUpPage() {
 
           <SignUpForm onError={setError} />
 
-          {error && (
+          {displayError && (
             <p className="rounded-xl bg-red-500/10 px-4 py-3 text-sm text-red-400 ring-1 ring-red-500/20">
-              {error}
+              {displayError}
             </p>
           )}
 

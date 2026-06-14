@@ -9,13 +9,16 @@ import {
   useMemo,
   useState,
 } from "react";
+import { completeGoogleRedirectSignIn, logOut } from "@/lib/firebase/auth-actions";
+import { getAuthErrorMessage } from "@/lib/firebase/auth-errors";
 import { getClientAuth, isFirebaseConfigured } from "@/lib/firebase/client";
-import { logOut } from "@/lib/firebase/auth-actions";
 
 interface AuthContextValue {
   user: User | null;
   loading: boolean;
   configured: boolean;
+  authError: string | null;
+  clearAuthError: () => void;
   signOut: () => Promise<void>;
   getIdToken: () => Promise<string | null>;
 }
@@ -26,19 +29,36 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const configured = isFirebaseConfigured();
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(configured);
+  const [authError, setAuthError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!configured) {
       return;
     }
 
-    const unsubscribe = onAuthStateChanged(getClientAuth(), (nextUser) => {
+    const auth = getClientAuth();
+    let cancelled = false;
+
+    void completeGoogleRedirectSignIn().catch((error) => {
+      if (!cancelled) {
+        setAuthError(getAuthErrorMessage(error));
+      }
+    });
+
+    const unsubscribe = onAuthStateChanged(auth, (nextUser) => {
       setUser(nextUser);
       setLoading(false);
     });
 
-    return unsubscribe;
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
   }, [configured]);
+
+  const clearAuthError = useCallback(() => {
+    setAuthError(null);
+  }, []);
 
   const signOut = useCallback(async () => {
     await logOut();
@@ -50,8 +70,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [user]);
 
   const value = useMemo(
-    () => ({ user, loading, configured, signOut, getIdToken }),
-    [user, loading, configured, signOut, getIdToken],
+    () => ({
+      user,
+      loading,
+      configured,
+      authError,
+      clearAuthError,
+      signOut,
+      getIdToken,
+    }),
+    [user, loading, configured, authError, clearAuthError, signOut, getIdToken],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

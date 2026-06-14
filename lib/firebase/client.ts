@@ -1,29 +1,39 @@
 import { getApp, getApps, initializeApp, type FirebaseApp } from "firebase/app";
-import { getAuth, type Auth } from "firebase/auth";
+import {
+  browserPopupRedirectResolver,
+  getAuth,
+  indexedDBLocalPersistence,
+  initializeAuth,
+  type Auth,
+} from "firebase/auth";
+import { getFirebaseClientConfig } from "@/lib/firebase/config";
 
-const firebaseConfig = {
-  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
-  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
-  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
-  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
-};
+let clientAuth: Auth | undefined;
 
 function getFirebaseApp(): FirebaseApp {
   if (getApps().length > 0) {
     return getApp();
   }
-  return initializeApp(firebaseConfig);
+  return initializeApp(getFirebaseClientConfig());
 }
 
 export function getClientAuth(): Auth {
-  return getAuth(getFirebaseApp());
+  if (clientAuth) {
+    return clientAuth;
+  }
+
+  const app = getFirebaseApp();
+
+  if (typeof window === "undefined") {
+    clientAuth = getAuth(app);
+    return clientAuth;
+  }
+
+  clientAuth = initializeAuth(app, {
+    persistence: indexedDBLocalPersistence,
+    popupRedirectResolver: browserPopupRedirectResolver,
+  });
+  return clientAuth;
 }
 
-export function isFirebaseConfigured(): boolean {
-  return Boolean(
-    firebaseConfig.apiKey &&
-      firebaseConfig.authDomain &&
-      firebaseConfig.projectId &&
-      firebaseConfig.appId,
-  );
-}
+export { isFirebaseConfigured } from "@/lib/firebase/config";
