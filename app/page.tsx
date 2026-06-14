@@ -1,65 +1,137 @@
-import Image from "next/image";
+"use client";
+
+import { useState } from "react";
+import { AnalyzeButton } from "@/components/AnalyzeButton";
+import { AuthGuard } from "@/components/AuthGuard";
+import { InputModeToggle } from "@/components/InputModeToggle";
+import { LoadingState } from "@/components/LoadingState";
+import { PhotoUpload } from "@/components/PhotoUpload";
+import { ResultsGrid } from "@/components/ResultsGrid";
+import { TextDescription } from "@/components/TextDescription";
+import { UserMenu } from "@/components/UserMenu";
+import { useAuth } from "@/context/AuthProvider";
+import type { AnalysisResult, InputMode } from "@/lib/types";
+
+type AppState = "idle" | "loading" | "results" | "error";
 
 export default function Home() {
+  const { getIdToken } = useAuth();
+  const [mode, setMode] = useState<InputMode>("photo");
+  const [image, setImage] = useState<string | null>(null);
+  const [uploadKey, setUploadKey] = useState(0);
+  const [description, setDescription] = useState("");
+  const [appState, setAppState] = useState<AppState>("idle");
+  const [result, setResult] = useState<AnalysisResult | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const isLoading = appState === "loading";
+  const canSubmit =
+    mode === "photo"
+      ? Boolean(image)
+      : description.trim().length >= 50 && description.trim().length <= 500;
+
+  async function handleAnalyze() {
+    if (!canSubmit || isLoading) return;
+
+    setAppState("loading");
+    setError(null);
+
+    try {
+      const idToken = await getIdToken();
+      if (!idToken) {
+        throw new Error("Please sign in again.");
+      }
+
+      const body =
+        mode === "photo"
+          ? { type: "photo" as const, image: image! }
+          : { type: "text" as const, description: description.trim() };
+
+      const response = await fetch("/api/analyze", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify(body),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error ?? "Something went wrong");
+      }
+
+      setResult(data);
+      setAppState("results");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong");
+      setAppState("error");
+    }
+  }
+
+  function handleTryAgain() {
+    setAppState("idle");
+    setResult(null);
+    setError(null);
+    setImage(null);
+    setDescription("");
+    setUploadKey((key) => key + 1);
+  }
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+    <AuthGuard>
+      <main className="mx-auto flex min-h-full w-full max-w-2xl flex-1 flex-col px-4 py-10 sm:px-6 sm:py-16">
+        <div className="mb-6 flex items-center justify-between">
+          <p className="text-sm font-medium uppercase tracking-widest text-accent">
+            First Impression
           </p>
+          <UserMenu />
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
+
+        <header className="mb-10 text-center">
+          <h1 className="font-display text-4xl font-bold tracking-tight sm:text-5xl">
+            What vibe do you give off?
+          </h1>
+          <p className="mx-auto mt-4 max-w-md text-muted">
+            Upload a photo or describe yourself — we will guess your movie character, career, aesthetic, and more.
+          </p>
+        </header>
+
+        {appState === "loading" && <LoadingState />}
+
+        {appState === "results" && result && (
+          <ResultsGrid result={result} onTryAgain={handleTryAgain} />
+        )}
+
+        {(appState === "idle" || appState === "error") && (
+          <div className="space-y-6">
+            <InputModeToggle mode={mode} onChange={setMode} disabled={isLoading} />
+
+            {mode === "photo" ? (
+              <PhotoUpload key={uploadKey} image={image} onImageChange={setImage} disabled={isLoading} />
+            ) : (
+              <TextDescription
+                value={description}
+                onChange={setDescription}
+                disabled={isLoading}
+              />
+            )}
+
+            {error && (
+              <p className="rounded-xl bg-red-500/10 px-4 py-3 text-sm text-red-400 ring-1 ring-red-500/20">
+                {error}
+              </p>
+            )}
+
+            <AnalyzeButton
+              onClick={handleAnalyze}
+              disabled={!canSubmit}
+              loading={isLoading}
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+          </div>
+        )}
       </main>
-    </div>
+    </AuthGuard>
   );
 }
